@@ -5,7 +5,7 @@ param(
  [switch]$TestOnly
 )
 $ErrorActionPreference='Stop'
-$OverlayCommit='c09dc19c42766b51de768fe64a83120e5a8eaa2f'
+$OverlayCommits=@('c09dc19c42766b51de768fe64a83120e5a8eaa2f','9c994970b035f32e453b0e89b01b7cad22bbabcf')
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 function Run([string]$exe,[string[]]$arguments){
  & $exe @arguments
@@ -20,7 +20,7 @@ if($NightlyRef){
  $root=(Resolve-Path $OutputWorktree).Path
  # Cherry-pick applies the full source patch, preserving the new nightly base.
  # Conflicts are retained for operator review; never continue on a failed pick.
- Run git @('-C',$root,'cherry-pick',$OverlayCommit)
+ Run git (@('-C',$root,'cherry-pick') + $OverlayCommits)
 }
 if((& git -C $root status --porcelain --untracked-files=normal)){throw 'Use a clean source checkout or resolve and commit the nightly port first.'}
 if($Installer -and $TestOnly){throw '-Installer and -TestOnly are mutually exclusive.'}
