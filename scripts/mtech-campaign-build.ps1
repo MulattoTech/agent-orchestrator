@@ -43,6 +43,7 @@ try{
  Push-Location (Join-Path $root 'frontend')
  try{
   Run npm.cmd @('ci')
+  Run npm.cmd @('--prefix',(Join-Path $root 'packages/product-ui'),'ci')
   Run npm.cmd @('run','api:ts')
   Run npm.cmd @('test','--','src/renderer/components/CampaignPanel.test.tsx','src/renderer/lib/campaign-panel-client.test.ts','src/renderer/components/SessionsBoard.test.tsx')
   if(!$TestOnly){
