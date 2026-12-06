@@ -28,7 +28,10 @@ type campaignRuntime struct {
 	resumeExited       func(context.Context, domain.SessionID, string, string, string) error
 	adoptionPolicy     func(context.Context, string) error
 	fleetSend          func(context.Context, domain.SessionID, string) error
+	fleetLeaderBinding func(context.Context, domain.SessionID) error
 	fleetGoalInventory func(context.Context) (map[string]nativeGoalWitness, error)
+	fleetGitHub        fleetGitHubCache
+	fleetBoard         func(context.Context) ([]campaign.BoardCard, error)
 	limitsRead         func(context.Context) (bool, error)
 	limitsSet          func(context.Context, bool) error
 	adoptionWitness    func(context.Context, string) (nativeGoalWitness, bool, error)

@@ -204,10 +204,16 @@ export function CampaignPanel({ projectId, onOpenSession }: { projectId: string;
   <select aria-label="Fleet scaling mode" value={fleet?.mode||"approval"} disabled={busy||Boolean(error)} onChange={e=>void fleetAction(e.currentTarget.value as "automatic"|"approval"|"off")}>
     <option value="automatic">Automatic</option><option value="approval">Approval-based</option><option value="off">Off</option>
   </select><Button type="button" size="sm" variant="secondary" disabled={busy||Boolean(error)||current.mode!=="RUNNING"||fleet?.mode==="off"} onClick={()=>void fleetAction()}>Release workers</Button></div>
-  {fleetObserved?<p>Live workers: {fleet!.registered} · Dynamic demand target: {fleet!.target} · Uncovered issues: {fleet!.uncovered} · Failing PR heads: {fleet!.failed_ci} · Review candidates: {fleet!.awaiting_review}</p>:<p>Awaiting verified full-project inventory.</p>}
+  {fleetObserved?<p>Leader: {fleet!.leader_model || fleet!.leader} · Live workers: {fleet!.registered} · Dynamic demand target: {fleet!.target} · Uncovered issues: {fleet!.uncovered} · Failing PR heads: {fleet!.failed_ci} · Review candidates: {fleet!.awaiting_review}</p>:<p>Awaiting verified full-project inventory.</p>}
   {fleetObserved?<p>Native goals: {fleet!.native_goals} · Active: {fleet!.native_active} · Blocked: {fleet!.native_blocked} · Missing or unverified: {fleet!.native_missing} · Recovery candidates: {fleet!.recovery_candidates}</p>:null}
- <p className="text-muted-foreground">Releases are delegated to Hydrogen for deduplicated assignment and provisioning. Demand is a candidate estimate, not a mandate to spawn.</p>
-  {fleet?.approved_key?<p role="status">Release approved; awaiting eligible Hydrogen delivery.</p>:null}
+ {fleet?.board_audit?.counts?<div className="space-y-1">
+ <p>Observed board: Building {fleet.board_audit.counts.building??0} · Validating {fleet.board_audit.counts.validating??0} · Review {fleet.board_audit.counts.needs_review??0} · Ready {fleet.board_audit.counts.ready??0}</p>
+ <p>Latest observed transitions: {fleet.board_audit.transitions?.length??0} (sampled, not a complete event history)</p>
+ {(fleet.board_audit.transitions??[]).slice(-3).reverse().map((v,i)=><p key={v.session_id+v.at+i} className="text-muted-foreground">{v.session_id}: {v.from} → {v.to} ({v.reason})</p>)}
+ </div>:null}
+ {fleet?.github_observed_at&&!fleet.github_observed_at.startsWith("0001-")?<p className="text-muted-foreground">GitHub snapshot: {new Date(fleet.github_observed_at).toLocaleTimeString()} — stale inventory never authorizes release.</p>:null}
+ <p className="text-muted-foreground">Releases are delegated to the current eligible orchestrator for deduplicated assignment and provisioning. Demand is a candidate estimate, not a mandate to spawn.</p>
+  {fleet?.approved_key?<p role="status">Release approved; awaiting eligible orchestrator delivery.</p>:null}
  {fleet?.last_release?<p role="status">{fleet.last_release}</p>:null}
   {fleet?.error?<p className="text-warning">{fleet.error}</p>:null}
  </div>:null}

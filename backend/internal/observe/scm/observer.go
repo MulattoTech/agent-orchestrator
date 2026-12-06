@@ -128,10 +128,10 @@ func rateLimitCooldown(now time.Time, err error) (time.Duration, bool) {
 		return 0, false
 	}
 	if ra := rl.GetRetryAfter(); ra > 0 {
-		return boundedCooldown(ra), true
+		return max(ra, minRateLimitCooldown), true
 	}
 	if reset := rl.GetResetAt(); !reset.IsZero() && reset.After(now) {
-		return boundedCooldown(reset.Sub(now)), true
+		return max(reset.Sub(now), minRateLimitCooldown), true
 	}
 	return defaultRateLimitCooldown(now), true
 }
@@ -194,6 +194,10 @@ type BranchStateReconciler interface {
 // ObserverCache stores provider ETags and review polling timestamps in memory.
 // It is intentionally non-persistent for v1; cold restarts simply revalidate.
 type ObserverCache struct {
+	FailureLogTails      map[string]string
+	FailureLogRetry      map[string]time.Time
+	failureLogOrder      []string
+	failureLogRetryOrder []string
 	// RepoPRListETag maps repository keys to the last open-PR-list ETag.
 	RepoPRListETag map[string]string
 	// CommitChecksETag maps repo+commit keys to the last check-runs ETag.
@@ -229,7 +233,8 @@ func newCache(maxEntries int) ObserverCache {
 		maxEntries = DefaultCacheMax
 	}
 	return ObserverCache{
-		RepoPRListETag:      map[string]string{},
+		RepoPRListETag:  map[string]string{},
+		FailureLogTails: map[string]string{}, FailureLogRetry: map[string]time.Time{},
 		CommitChecksETag:    map[string]string{},
 		LastReviewPollAt:    map[string]time.Time{},
 		ReviewRefreshFailed: map[string]bool{},
@@ -1833,6 +1838,15 @@ func (o *Observer) enrichFailureLogs(ctx context.Context, obs *ports.SCMObservat
 	}
 	if strings.HasPrefix(local.CIHash, obs.CI.FailedFingerprint+":") {
 		checks, err := o.store.ListChecks(ctx, local.URL)
+		if err == nil {
+			// A failed request is not a cached log. Never preserve old diagnostic
+			// placeholders as if they were successful provider results.
+			for i := range checks {
+				if strings.HasPrefix(checks[i].LogTail, "<log fetch failed:") {
+					checks[i].LogTail = ""
+				}
+			}
+		}
 		if err == nil && obs.CI.ApplyStoredLogTails(checks) {
 			return
 		}
@@ -1850,13 +1864,28 @@ func (o *Observer) enrichFailureLogs(ctx context.Context, obs *ports.SCMObservat
 		// no log, so fetching one only costs a request and a fetch-failed tail.
 		cancelled := obs.CI.FailedChecks[i].Status == string(domain.PRCheckCancelled)
 		if tail == "" && obs.CI.FailedChecks[i].ProviderID != "" && !cancelled {
-			var err error
 			repo := ports.SCMRepo{Provider: obs.Provider, Host: obs.Host, Repo: obs.Repo, Owner: ownerOf(obs.Repo), Name: nameOf(obs.Repo)}
-			started := time.Now()
-			tail, err = o.provider.FetchFailedCheckLogTail(ctx, repo, obs.CI.FailedChecks[i])
-			o.logProviderRequest("fetch_failed_check_log", repoFullName(repo), started, err)
-			if err != nil {
-				tail = "<log fetch failed: " + scrubLine(err.Error()) + ">"
+			check := obs.CI.FailedChecks[i]
+			key := strings.Join([]string{repo.Provider, repo.Host, repo.Repo, obs.CI.HeadSHA, obs.CI.FailedFingerprint, checkProviderKey(check)}, "\x00")
+			now := o.clock().UTC()
+			if cached, ok := o.Cache.FailureLogTails[key]; ok {
+				tail = cached
+			} else if !o.inRateLimitCooldown(now, repo.Provider) && !now.Before(o.Cache.FailureLogRetry[key]) {
+				started := time.Now()
+				fetched, err := o.provider.FetchFailedCheckLogTail(ctx, repo, check)
+				o.logProviderRequest("fetch_failed_check_log", repoFullName(repo), started, err)
+				if err != nil {
+					if cooldown, ok := rateLimitCooldown(now, err); ok {
+						o.setRateLimitCooldown(now, repo.Provider, cooldown)
+					}
+					o.cacheSetTime(o.Cache.FailureLogRetry, &o.Cache.failureLogRetryOrder, key, now.Add(2*time.Minute))
+					// Preserve failing CI classification, but do not fabricate log evidence.
+				} else if fetched != "" {
+					tail = fetched
+					o.cacheSetString(o.Cache.FailureLogTails, &o.Cache.failureLogOrder, key, tail)
+				} else {
+					o.cacheSetTime(o.Cache.FailureLogRetry, &o.Cache.failureLogRetryOrder, key, now.Add(2*time.Minute))
+				}
 			}
 		}
 		obs.CI.FailedChecks[i].LogTail = tail
@@ -1875,6 +1904,7 @@ func checkProviderKey(ch ports.SCMCheckObservation) string {
 }
 
 func (o *Observer) refreshReviews(ctx context.Context, subjects map[string]*subject, observations map[string]ports.SCMObservation, subjectsByPR map[string]*subject, forced map[string]bool, reviewModes map[string]ports.ReviewWriteMode, localOnlyObservations, reviewStale map[string]bool, now time.Time) {
+	seen := map[string]bool{}
 	for _, s := range subjects {
 		if !s.hasPR || s.known.Number <= 0 {
 			continue
@@ -1894,13 +1924,27 @@ func (o *Observer) refreshReviews(ctx context.Context, subjects map[string]*subj
 		}
 		// A rate-limited provider gets no calls until its cooldown ends, a forced
 		// refresh included; the regular poll fetches the threads afterwards.
+		if seen[pkey] {
+			continue
+		}
+		seen[pkey] = true
 		if o.inRateLimitCooldown(now, s.repo.Provider) {
+			o.cacheSetBool(o.Cache.ReviewRefreshFailed, &o.Cache.reviewFailedOrder, pkey, true)
+			if hasObs {
+				reviewStale[pkey] = true
+				obs.Review.Decision = string(s.known.Review)
+				obs.Review.Threads = nil
+				observations[pkey] = obs
+			}
 			continue
 		}
 		started := time.Now()
 		review, err := o.provider.FetchReviewThreads(ctx, ports.SCMPRRef{Repo: s.repo, Number: s.known.Number, URL: s.known.URL})
 		o.logProviderRequest("fetch_review_threads", repoFullName(s.repo), started, err)
 		if err != nil {
+			if cooldown, ok := rateLimitCooldown(now, err); ok {
+				o.setRateLimitCooldown(now, s.repo.Provider, cooldown)
+			}
 			o.logger.Error("scm observer: review refresh failed", "pr", s.known.URL, "err", err)
 			o.cacheSetBool(o.Cache.ReviewRefreshFailed, &o.Cache.reviewFailedOrder, pkey, true)
 			if hasObs {
@@ -2577,5 +2621,7 @@ func (o *Observer) setRateLimitCooldown(now time.Time, providerKey string, d tim
 	if o.rateLimitUntil == nil {
 		o.rateLimitUntil = map[string]time.Time{}
 	}
-	o.rateLimitUntil[providerKey] = now.Add(d)
+	if until := now.Add(d); until.After(o.rateLimitUntil[providerKey]) {
+		o.rateLimitUntil[providerKey] = until
+	}
 }

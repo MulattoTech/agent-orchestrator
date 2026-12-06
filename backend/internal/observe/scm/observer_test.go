@@ -145,6 +145,7 @@ type fakeProvider struct {
 	observations map[string]ports.SCMObservation
 	reviews      map[string]ports.SCMReviewObservation
 	logTails     map[string]string
+	logErr       error
 	fetchErr     error
 	reviewErr    error
 
@@ -267,6 +268,9 @@ func (p *fakeProvider) FetchFailedCheckLogTail(_ context.Context, _ ports.SCMRep
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.logCalls++
+	if p.logErr != nil {
+		return "", p.logErr
+	}
 	return p.logTails[check.Name], nil
 }
 func (p *fakeProvider) FetchReviewThreads(_ context.Context, ref ports.SCMPRRef) (ports.SCMReviewObservation, error) {
@@ -4274,5 +4278,43 @@ func TestPrepareForPersistenceCountsQueueOnlyChange(t *testing.T) {
 	moved.PR.MergeQueue = &domain.MergeQueueEntry{State: domain.MergeQueueQueued, Position: 1}
 	if !o.prepareForPersistence(moved, local, persistenceOptions{}, time.Unix(10, 0).UTC()).Changed.Metadata {
 		t.Fatal("a moved queue position was not counted as a change")
+	}
+}
+
+func TestEnrichFailureLogsRateLimitStopsRemainingRequestsAndCachesSuccess(t *testing.T) {
+	now := time.Unix(1, 0).UTC()
+	provider := &fakeProvider{logErr: &testRateLimitError{retryAfter: 2 * time.Minute}, logTails: map[string]string{"build": "real tail", "lint": "lint tail"}}
+	obs := newTestObserver(testStoreWithSession(), provider, &fakeLifecycle{}, now)
+	makeObs := func() ports.SCMObservation {
+		v := testObs(1)
+		v.Provider = "github"
+		v.CI.Summary = string(domain.CIFailing)
+		v.CI.HeadSHA = "abc"
+		v.CI.FailedFingerprint = "fp"
+		v.CI.Checks = []ports.SCMCheckObservation{{Name: "build", ProviderID: "1", Status: string(domain.PRCheckFailed)}, {Name: "lint", ProviderID: "2", Status: string(domain.PRCheckFailed)}}
+		v.CI.FailedChecks = append([]ports.SCMCheckObservation(nil), v.CI.Checks...)
+		return v
+	}
+	v := makeObs()
+	obs.enrichFailureLogs(context.Background(), &v, domain.PullRequest{})
+	if provider.logCalls != 1 || !obs.inRateLimitCooldown(now, "github") || v.CI.FailureLogTail != "" {
+		t.Fatal("rate limit did not stop remaining requests", provider.logCalls)
+	}
+	v = makeObs()
+	obs.enrichFailureLogs(context.Background(), &v, domain.PullRequest{})
+	if provider.logCalls != 1 {
+		t.Fatal("request during cooldown")
+	}
+	provider.logErr = nil
+	obs.clock = func() time.Time { return now.Add(3 * time.Minute) }
+	v = makeObs()
+	obs.enrichFailureLogs(context.Background(), &v, domain.PullRequest{})
+	if provider.logCalls != 3 || v.CI.FailureLogTail == "" {
+		t.Fatal("did not recover after cooldown", provider.logCalls)
+	}
+	v = makeObs()
+	obs.enrichFailureLogs(context.Background(), &v, domain.PullRequest{})
+	if provider.logCalls != 3 {
+		t.Fatal("duplicate fetch despite successful cache")
 	}
 }

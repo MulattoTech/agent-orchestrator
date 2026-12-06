@@ -61,7 +61,7 @@ func TestCampaignDynamicFleetRelease(t *testing.T) {
 		t.Fatal(e)
 	}
 	rt.d.FailedPRs = []string{"3@new"}
-	now = now.Add(time.Minute)
+	now = now.Add(5 * time.Minute)
 	if _, e = s.Tick(ctx); e != nil || rt.calls != 2 {
 		t.Fatal("automatic release not delivered", e)
 	}
@@ -124,5 +124,42 @@ func TestCampaignFleetBusyRefusalRetriesApprovedBatch(t *testing.T) {
 	now = now.Add(time.Minute)
 	if _, e = s.ReleaseFleet(ctx, p.ProjectID); e != nil || rt.calls != 3 {
 		t.Fatal("old fingerprint replayed", e)
+	}
+}
+
+func TestCampaignFleetLeaderChangeDoesNotWaitForPreviousCooldown(t *testing.T) {
+	dir, p := adoptionFixture(t)
+	rt := &fleetFake{adoptionFake: adoptionFake{count: 1}, d: FleetDemand{Leader: "hydrogen", LeaderModel: "gemini-4-hydrogen-medium", LeaderReady: true, Working: 1, UncoveredIssues: []int{1}}}
+	s, e := New(dir, rt)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx := context.Background()
+	now := time.Now()
+	s.clock = func() time.Time { return now }
+	if _, e = s.Action(ctx, p.ProjectID, "START", 0); e != nil {
+		t.Fatal(e)
+	}
+	s.status.LimitsUnrestricted = true
+	if _, e = s.SetFleetMode(ctx, p.ProjectID, "automatic"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.Tick(ctx); e != nil || rt.calls != 1 {
+		t.Fatal("initial release", e, rt.calls)
+	}
+	rt.d.UncoveredIssues = []int{2}
+	now = now.Add(time.Minute)
+	if _, e = s.Tick(ctx); e != nil || rt.calls != 1 {
+		t.Fatal("cooldown not enforced", e, rt.calls)
+	}
+	rt.d.Leader = "luna"
+	rt.d.LeaderModel = "gpt-6-luna"
+	now = now.Add(time.Minute)
+	if _, e = s.Tick(ctx); e != nil || rt.calls != 2 {
+		t.Fatal("new leader did not receive release", e, rt.calls)
+	}
+	v, _ := s.View(ctx, p.ProjectID)
+	if v.Fleet.LastReleaseLeader != "luna" || v.Fleet.LeaderModel != "gpt-6-luna" {
+		t.Fatal("leader receipt mismatch")
 	}
 }

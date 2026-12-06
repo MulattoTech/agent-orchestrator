@@ -299,8 +299,52 @@ func (g *mjobsAdmission) ValidateProviderSwitch(ctx context.Context, id domain.S
 	if rec.IsTerminated {
 		return errors.New("session terminated")
 	}
+	// Explicit operator-requested fallback: only the current sole Hydrogen
+	// terminal orchestrator may hand over to Luna Medium on the verified
+	// isolated API account. The native TUI switch owns stop/rollback.
+	if rec.Kind == domain.KindOrchestrator && rec.Harness == domain.HarnessAgy &&
+		rec.Metadata.Model == "gemini-4-hydrogen-medium" &&
+		domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeTUI &&
+		rec.MovedTo == nil && rec.HibernatedAt == nil &&
+		req.TargetHarness == domain.HarnessCodex && req.Model == "gpt-6-luna" &&
+		req.Effort == "medium" && !req.FastMode && !req.Ultracode &&
+		req.PermissionMode == "" && req.AutoCompactWindow == "" {
+		rows, err := g.store.ListSessions(ctx, mjobsProjectID)
+		if err != nil {
+			return errors.New("leadership inventory unavailable")
+		}
+		count := 0
+		for _, row := range rows {
+			if row.ProjectID == mjobsProjectID && row.Kind == domain.KindOrchestrator && !row.IsTerminated && row.MovedTo == nil {
+				count++
+			}
+		}
+		if count != 1 {
+			return errors.New("fallback requires exactly one non-terminated orchestrator")
+		}
+		account, ok, err := g.store.GetSessionAgentAccount(ctx, id, domain.AgentAccountProviderCodex)
+		if err != nil || !ok || account != mjobsAccountID {
+			return errors.New("fallback target API account binding unavailable")
+		}
+		return g.Authorize(ctx, string(mjobsProjectID))
+	}
 	if req.TargetHarness != domain.HarnessCodex || rec.Harness != domain.HarnessCodex || req.Force || req.FastMode || (req.Model != "" && req.Model != "gpt-6-luna") || (req.Effort != "" && req.Effort != "medium" && req.Effort != "high") {
 		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: "isolated MJobs requires non-forced Codex Luna Medium/High; cross-provider or forced handoff requires qualified maintenance"}
+	}
+	return nil
+}
+
+// ValidateFleetLeaderBinding permits the explicitly selected Codex fallback
+// only on the same isolated metered API account. It does not relax worker
+// admission, create a leader, or authorize a provider switch.
+func (g *mjobsAdmission) ValidateFleetLeaderBinding(ctx context.Context, id domain.SessionID) error {
+	rec, found, err := g.store.GetSession(ctx, id)
+	if err != nil || !found || rec.ProjectID != mjobsProjectID || rec.IsTerminated || rec.MovedTo != nil || rec.Kind != domain.KindOrchestrator || rec.Harness != domain.HarnessCodex || rec.Metadata.Model != "gpt-6-luna" || rec.Metadata.Effort != "medium" {
+		return errors.New("fallback leader identity not verified")
+	}
+	a, ok, err := g.store.GetSessionAgentAccount(ctx, id, domain.AgentAccountProviderCodex)
+	if err != nil || !ok || a != mjobsAccountID {
+		return errors.New("fallback leader API account binding changed")
 	}
 	return nil
 }

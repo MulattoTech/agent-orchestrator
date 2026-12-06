@@ -92,6 +92,7 @@ import (
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	prpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/prpreview"
 	reportsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/report"
+	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/sessionimport"
 	settingssvc "github.com/aoagents/agent-orchestrator/backend/internal/service/settings"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/shellagent"
@@ -1419,7 +1420,28 @@ func Run(buildVersion string) (retErr error) {
 			if isolatedMjobsAdmission != nil && projectID == string(mjobsProjectID) {
 				runtime.adoptionPolicy = isolatedMjobsAdmission.Authorize
 				runtime.fleetSend = func(ctx context.Context, id domain.SessionID, msg string) error {
-					return sessionSvc.Send(ctx, id, msg, nil)
+					err := sessionSvc.Send(ctx, id, msg, nil)
+					// These structured errors are emitted by the guard before terminal input.
+					// An unconfirmed write or submission must remain ambiguous.
+					return classifyFleetSendError(err)
+				}
+				runtime.fleetBoard = func(ctx context.Context) ([]campaign.BoardCard, error) {
+					rows, err := sessionSvc.List(ctx, sessionsvc.ListFilter{ProjectID: domain.ProjectID(projectID), Kind: domain.KindWorker})
+					if err != nil {
+						return nil, err
+					}
+					cards := make([]campaign.BoardCard, 0, len(rows))
+					for _, row := range rows {
+						if row.Kind == domain.KindOrchestrator || row.MovedTo != nil {
+							continue
+						}
+						card := campaign.BoardCard{SessionID: string(row.ID), Column: string(row.KanbanColumn), Activity: string(row.Activity.State), Reason: string(row.DisplayStatus)}
+						for _, p := range row.PRs {
+							card.PRs = append(card.PRs, campaign.BoardPR{Number: p.Number, Head: p.HeadSHA, CI: string(p.CI), Review: string(p.Review), Mergeability: string(p.Mergeability), Merged: p.Merged, Closed: p.Closed})
+						}
+						cards = append(cards, card)
+					}
+					return cards, nil
 				}
 				runtime.fleetGoalInventory = func(ctx context.Context) (map[string]nativeGoalWitness, error) {
 					return readNativeGoalInventory(ctx, isolatedMjobsAdmission.codexDir)
@@ -1427,6 +1449,7 @@ func Run(buildVersion string) (retErr error) {
 				runtime.limitsRead = isolatedMjobsAdmission.LimitsUnrestricted
 				runtime.limitsSet = isolatedMjobsAdmission.SetLimitsUnrestricted
 				runtime.adoptionBinding = isolatedMjobsAdmission.ValidateBinding
+				runtime.fleetLeaderBinding = isolatedMjobsAdmission.ValidateFleetLeaderBinding
 				runtime.adoptionWitness = func(ctx context.Context, thread string) (nativeGoalWitness, bool, error) {
 					return readNativeGoalWitness(ctx, isolatedMjobsAdmission.codexDir, thread)
 				}

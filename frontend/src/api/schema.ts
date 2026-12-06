@@ -6994,6 +6994,43 @@ export interface components {
             session_id: string;
             thread_id: string;
         };
+        CampaignBoardAudit: {
+            cards: components["schemas"]["CampaignBoardCard"][];
+            counts: {
+                [key: string]: number;
+            } | null;
+            /** Format: date-time */
+            observed_at: string;
+            transitions: components["schemas"]["CampaignBoardTransition"][];
+            working: {
+                [key: string]: number;
+            } | null;
+        };
+        CampaignBoardCard: {
+            activity: string;
+            column: string;
+            prs: components["schemas"]["CampaignBoardPR"][];
+            reason: string;
+            session_id: string;
+        };
+        CampaignBoardPR: {
+            ci: string;
+            closed: boolean;
+            head: string;
+            mergeability: string;
+            merged: boolean;
+            number: number;
+            review: string;
+        };
+        CampaignBoardTransition: {
+            /** Format: date-time */
+            at: string;
+            from: string;
+            prs: components["schemas"]["CampaignBoardPR"][];
+            reason: string;
+            session_id: string;
+            to: string;
+        };
         CampaignEvidence: {
             campaign_id?: string;
             connected_run_id?: string;
@@ -7010,17 +7047,22 @@ export interface components {
             approved_key?: string;
             awaiting_review: number;
             blocked: number;
+            board_audit: components["schemas"]["CampaignBoardAudit"];
             demand_key: string;
             error: string;
             exited: number;
             failed_ci: number;
             gap: number;
+            /** Format: date-time */
+            github_observed_at: string;
             idle: number;
             last_release: string;
             /** Format: date-time */
             last_release_at: string;
             last_release_key: string;
+            last_release_leader?: string;
             leader: string;
+            leader_model?: string;
             mode: string;
             model_violations: number;
             native_active: number;

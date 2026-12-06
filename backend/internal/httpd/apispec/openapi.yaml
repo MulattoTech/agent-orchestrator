@@ -20554,6 +20554,109 @@ components:
       - session_id
       - thread_id
       type: object
+    CampaignBoardAudit:
+      properties:
+        cards:
+          items:
+            $ref: '#/components/schemas/CampaignBoardCard'
+          type: array
+        counts:
+          additionalProperties:
+            type: integer
+          type:
+          - object
+          - "null"
+        observed_at:
+          format: date-time
+          type: string
+        transitions:
+          items:
+            $ref: '#/components/schemas/CampaignBoardTransition'
+          type: array
+        working:
+          additionalProperties:
+            type: integer
+          type:
+          - object
+          - "null"
+      required:
+      - observed_at
+      - counts
+      - working
+      - cards
+      - transitions
+      type: object
+    CampaignBoardCard:
+      properties:
+        activity:
+          type: string
+        column:
+          type: string
+        prs:
+          items:
+            $ref: '#/components/schemas/CampaignBoardPR'
+          type: array
+        reason:
+          type: string
+        session_id:
+          type: string
+      required:
+      - session_id
+      - column
+      - activity
+      - reason
+      - prs
+      type: object
+    CampaignBoardPR:
+      properties:
+        ci:
+          type: string
+        closed:
+          type: boolean
+        head:
+          type: string
+        mergeability:
+          type: string
+        merged:
+          type: boolean
+        number:
+          type: integer
+        review:
+          type: string
+      required:
+      - number
+      - head
+      - ci
+      - review
+      - mergeability
+      - merged
+      - closed
+      type: object
+    CampaignBoardTransition:
+      properties:
+        at:
+          format: date-time
+          type: string
+        from:
+          type: string
+        prs:
+          items:
+            $ref: '#/components/schemas/CampaignBoardPR'
+          type: array
+        reason:
+          type: string
+        session_id:
+          type: string
+        to:
+          type: string
+      required:
+      - at
+      - session_id
+      - from
+      - to
+      - reason
+      - prs
+      type: object
     CampaignEvidence:
       properties:
         campaign_id:
@@ -20589,6 +20692,8 @@ components:
           type: integer
         blocked:
           type: integer
+        board_audit:
+          $ref: '#/components/schemas/CampaignBoardAudit'
         demand_key:
           type: string
         error:
@@ -20599,6 +20704,9 @@ components:
           type: integer
         gap:
           type: integer
+        github_observed_at:
+          format: date-time
+          type: string
         idle:
           type: integer
         last_release:
@@ -20608,7 +20716,11 @@ components:
           type: string
         last_release_key:
           type: string
+        last_release_leader:
+          type: string
         leader:
+          type: string
+        leader_model:
           type: string
         mode:
           type: string
@@ -20645,6 +20757,8 @@ components:
           type: integer
       required:
       - mode
+      - github_observed_at
+      - board_audit
       - observed_at
       - leader
       - registered
