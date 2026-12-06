@@ -217,11 +217,12 @@ func interfaceHandoff(policy domain.SessionInterfaceTransitionPolicy) controller
 
 // Controller drives one Chat session.
 type Controller struct {
-	sessionID    domain.SessionID
-	reviewID     string
-	conversation domain.ConversationRecord
-	generation   string
-	harness      domain.AgentHarness
+	providerAdmission ProviderWorkAdmission
+	sessionID         domain.SessionID
+	reviewID          string
+	conversation      domain.ConversationRecord
+	generation        string
+	harness           domain.AgentHarness
 	// workspacePath is the worktree whose files are snapshotted before each turn
 	// and restored by a rollback.
 	workspacePath string
@@ -2129,6 +2130,14 @@ func (c *Controller) dispatch(
 	claimed bool,
 	followers []string,
 ) (domain.ConversationTurn, error) {
+	// Queued batches acquire admission before claiming their durable rows.
+	if c.providerAdmission != nil && !claimed {
+		release, err := c.providerAdmission(ctx, c.sessionID)
+		if err != nil {
+			return domain.ConversationTurn{ID: turnID, ConversationID: c.conversation.ID, HandledBySessionID: c.sessionID, State: domain.TurnStateQueued, RequestedAt: requestedAt}, err
+		}
+		defer release()
+	}
 	// Every dispatch carries the conversation's choices, including one AO makes on
 	// the user's behalf: a queued message draining, or a relay from `ao send`. A
 	// setting that only applied when the user pressed send would silently stop
@@ -2485,6 +2494,13 @@ func (c *Controller) drainLockedWithLimit(ctx context.Context, allowDispatch boo
 			return err
 		}
 		break
+	}
+	if c.providerAdmission != nil {
+		release, err := c.providerAdmission(ctx, c.sessionID)
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
 	batch, err := c.store.ClaimQueuedBatch(ctx, c.conversation.ID, true, take, c.now())
 	if errors.Is(err, domain.ErrNoQueuedTurn) {

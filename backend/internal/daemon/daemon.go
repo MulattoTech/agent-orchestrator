@@ -76,6 +76,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/agentauth"
 	awakesvc "github.com/aoagents/agent-orchestrator/backend/internal/service/awake"
 	browsersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/browser"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/campaign"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/computeruse"
 	cuesvc "github.com/aoagents/agent-orchestrator/backend/internal/service/cue"
@@ -488,6 +489,7 @@ func Run(buildVersion string) (retErr error) {
 			}()
 		}
 	}
+	var isolatedMjobsAdmission *mjobsAdmission
 	// The review and chat services and the hook route start before the SCM
 	// observer they ask for early refreshes, so they hold a late-bound handle.
 	reviewRefresher := &scmReviewRefresher{}
@@ -596,6 +598,11 @@ func Run(buildVersion string) (retErr error) {
 			}
 		},
 	})
+	if isMjobsAdmissionProfile(cfg.DataDir) {
+		isolatedMjobsAdmission = newMjobsAdmission(store, cfg.DataDir, os.Getenv("CODEX_HOME"), chatSvc.HasPendingProviderWork)
+		chatSvc.SetProviderWorkAdmission(isolatedMjobsAdmission.Admit)
+		chatSvc.SetProviderSwitchPolicy(isolatedMjobsAdmission.ValidateProviderSwitch)
+	}
 	chatSvc.SetRenderCheck(renderViaDesktop(browserBroker, "__render-check"))
 	chatSvc.SetRenderMeasure(renderViaDesktop(browserBroker, "__render-measure"))
 
@@ -1407,6 +1414,31 @@ func Run(buildVersion string) (retErr error) {
 	// PUT /devices/availability, and only then do new sessions hear of them.
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
+		Campaign: campaignResolver(ctx, cfg.DataDir, func(projectID string) campaign.Runtime {
+			runtime := newCampaignRuntime(projectID, store, chatSvc)
+			if isolatedMjobsAdmission != nil && projectID == string(mjobsProjectID) {
+				runtime.adoptionPolicy = isolatedMjobsAdmission.Authorize
+				runtime.fleetSend = func(ctx context.Context, id domain.SessionID, msg string) error {
+					return sessionSvc.Send(ctx, id, msg, nil)
+				}
+				runtime.fleetGoalInventory = func(ctx context.Context) (map[string]nativeGoalWitness, error) {
+					return readNativeGoalInventory(ctx, isolatedMjobsAdmission.codexDir)
+				}
+				runtime.limitsRead = isolatedMjobsAdmission.LimitsUnrestricted
+				runtime.limitsSet = isolatedMjobsAdmission.SetLimitsUnrestricted
+				runtime.adoptionBinding = isolatedMjobsAdmission.ValidateBinding
+				runtime.adoptionWitness = func(ctx context.Context, thread string) (nativeGoalWitness, bool, error) {
+					return readNativeGoalWitness(ctx, isolatedMjobsAdmission.codexDir, thread)
+				}
+			}
+			if recoverer, ok := sessMgr.(interface {
+				ResumeExitedCampaignChat(context.Context, domain.SessionID, string, string, string) error
+			}); ok {
+				runtime.resumeExited = recoverer.ResumeExitedCampaignChat
+			}
+			return runtime
+		}, log),
+		CampaignReceipt:    campaignReceiptVerifier(cfg.DataDir, store.GetProject),
 		SessionForks:       sessionForkSvc,
 		Awake:              awakeSvc,
 		Projects:           projectSvc,

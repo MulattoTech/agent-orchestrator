@@ -59,6 +59,7 @@ import { useShellMaybe } from "../lib/shell-context";
 import { sessionNavigateTarget } from "../lib/navigate-to-session";
 import { ProjectTerminationFeedback } from "./SessionTopbarActions";
 import { ProjectBoardActions } from "./ProjectBoardActions";
+import { CampaignPanel } from "./CampaignPanel";
 import { useDiagnosticsEnabled, usePressureState, useSessionMemory } from "../hooks/useSessionMemory";
 import { AppMemoryIndicator, toSessionFacts } from "./SessionMemoryPanel";
 import { Button } from "./ui/button";
@@ -357,6 +358,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 				)}
 				actions={showWelcome ? undefined : actions}
 			/>
+			{!hostId && projectId && workspace && !guest ? <CampaignPanel key={projectId} projectId={projectId} onOpenSession={(id) => { const session = sessions.find(s => s.id === id); if (session) openSession(session); else void navigate(sessionNavigateTarget(projectId, id, hostId)); }} /> : null}
 			{connected && remoteProjectQuery.isError ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("shell.couldNotLoadProjects")}</p> : null}
 			{hostId && remoteProjectQuery.isSuccess && !workspace ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("session.notFound")}</p> : null}
 

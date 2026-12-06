@@ -1361,6 +1361,19 @@ type ChatProviderEventAcknowledger interface {
 // This is deliberately provider-neutral. Codex implements it with thread/read;
 // ACP implements it with session/load replay. Neither leaks provider wire formats
 // into the Chat service.
+// CampaignActiveGoalRecovery permits a read-only active-tail replay only
+// during recovery of a verified existing native goal.
+type CampaignActiveGoalRecovery struct{ ThreadID, Objective, GoalID string }
+type campaignActiveGoalRecoveryKey struct{}
+
+func WithCampaignActiveGoalRecovery(ctx context.Context, witness CampaignActiveGoalRecovery) context.Context {
+	return context.WithValue(ctx, campaignActiveGoalRecoveryKey{}, witness)
+}
+func CampaignActiveGoalRecoveryFrom(ctx context.Context) (CampaignActiveGoalRecovery, bool) {
+	w, ok := ctx.Value(campaignActiveGoalRecoveryKey{}).(CampaignActiveGoalRecovery)
+	return w, ok && w.ThreadID != "" && w.Objective != "" && w.GoalID != ""
+}
+
 type ChatHistoryReader interface {
 	ReadHistory(ctx context.Context) ([]ChatEvent, error)
 }

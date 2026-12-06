@@ -57,6 +57,8 @@ type SessionReader interface {
 
 // Service owns the live Chat controllers.
 type Service struct {
+	providerAdmission      ProviderWorkAdmission
+	providerSwitchPolicy   ProviderSwitchPolicy
 	findMu                 sync.Mutex
 	findCache              map[string]cachedFind
 	store                  Store
@@ -551,6 +553,13 @@ func (s *Service) Start(ctx context.Context, cfg StartConfig) (*Controller, erro
 func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller, error) {
 	startedAt := s.now()
 	owner := conversationOwner(cfg)
+	if s.providerAdmission != nil && !(cfg.ReconnectOnly && !cfg.FreshIfProviderConversationMissing) {
+		release, err := s.providerAdmission(ctx, cfg.SessionID)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+	}
 	if owner.Kind == domain.ConversationOwnerReview {
 		cfg.ReadOnly = true
 	}
@@ -1247,6 +1256,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	// replaced can be told apart from the current one's.
 	controller := newController(
 		cfg.SessionID, owner, conversation, generation, cfg.Harness, cfg.WorkspacePath, conv, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
+	controller.providerAdmission = s.providerAdmission
 	if owner.Kind != domain.ConversationOwnerReview {
 		controller.artifactDir = s.sessionArtifactDir(ctx, cfg.SessionID)
 		controller.dataDir = s.dataDir

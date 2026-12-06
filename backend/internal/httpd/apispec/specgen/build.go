@@ -1,7 +1,7 @@
 // Package specgen builds the code-first OpenAPI document from the Go contract
 // types. It lives outside apispec because it imports the controllers (to
 // reflect their request/response shapes), and controllers import apispec (for
-// the 501 stub) — keeping Build here breaks that cycle. apispec only embeds and
+// the 501 stub) â€” keeping Build here breaks that cycle. apispec only embeds and
 // serves the committed openapi.yaml; specgen produces it.
 package specgen
 
@@ -22,6 +22,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/envelope"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/agentauth"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/campaign"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/githubpat"
 	importsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/importer"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
@@ -36,9 +37,9 @@ import (
 // struct tags on the service.*/controllers.* types; operation metadata (path,
 // status codes, summaries) lives here.
 //
-// Every wire shape is reflected straight from where it is used at runtime — the
+// Every wire shape is reflected straight from where it is used at runtime â€” the
 // request bodies, path params, and response envelopes from controllers, the
-// error envelope from httpd/envelope — so the served responses and the
+// error envelope from httpd/envelope â€” so the served responses and the
 // generated schema share one definition each.
 func Build() ([]byte, error) {
 	r := openapi31.NewReflector()
@@ -60,7 +61,7 @@ func Build() ([]byte, error) {
 	r.Spec.SetTitle("Agent Orchestrator HTTP daemon")
 	r.Spec.SetVersion("0.1.0-route-shell")
 	r.Spec.SetDescription("Loopback-only HTTP surface served by the Go daemon. " +
-		"Generated from Go (code-first) — do not edit by hand; run `go generate ./...`.")
+		"Generated from Go (code-first) â€” do not edit by hand; run `go generate ./...`.")
 	r.Spec.Servers = []openapi31.Server{
 		*(&openapi31.Server{URL: "http://127.0.0.1:3001"}).WithDescription("Local daemon (loopback only)"),
 	}
@@ -121,7 +122,7 @@ func Build() ([]byte, error) {
 		if op.reqBody != nil {
 			// AddReqStructure leaves requestBody.required absent, which
 			// OpenAPI reads as optional. Most of these bodies are mandatory, so
-			// force it — otherwise validators/generators treat the body as
+			// force it â€” otherwise validators/generators treat the body as
 			// skippable. Ops that genuinely accept an empty body opt out.
 			if op.optionalReqBody {
 				oc.AddReqStructure(op.reqBody)
@@ -163,10 +164,23 @@ func schemaName(_ reflect.Type, defaultName string) string {
 	return defaultName
 }
 
-// schemaNames is the exhaustive default→clean mapping for every type reflected
+// schemaNames is the exhaustive defaultâ†’clean mapping for every type reflected
 // by projectOperations(). Add an entry when a new contract type is introduced;
 // the drift test fails until the spec is regenerated, which flags the gap.
 var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names include reset-credit contracts; no credential value is stored here.
+	"CampaignMode":                                         "CampaignMode",
+	"CampaignWorkerState":                                  "CampaignWorkerState",
+	"CampaignIssueState":                                   "CampaignIssueState",
+	"CampaignEvidence":                                     "CampaignEvidence",
+	"CampaignStep":                                         "CampaignStep",
+	"CampaignIssue":                                        "CampaignIssue",
+	"CampaignBinding":                                      "CampaignBinding",
+	"CampaignWorker":                                       "CampaignWorker",
+	"CampaignShortfall":                                    "CampaignShortfall",
+	"CampaignNudgeOutcome":                                 "CampaignNudgeOutcome",
+	"CampaignNudgeReport":                                  "CampaignNudgeReport",
+	"CampaignStatus":                                       "CampaignStatus",
+	"ControllersCampaignIntervalRequest":                   "CampaignIntervalRequest",
 	"DomainAutoSpawnPause":                                 "AutoSpawnPause",
 	"DomainChatExcerptSnapshot":                            "ChatExcerptSnapshot",
 	"DomainChatExcerptRange":                               "ChatExcerptRange",
@@ -582,7 +596,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"DomainAgentAccountIdentity":                          "AgentAccountIdentity",
 	"DomainAgentAuthenticationObservation":                "AgentAuthenticationObservation",
 	// service/systemcheck: "SystemcheckReport" is a generic default name that
-	// reads like an internal type, not a wire response — rename to match the
+	// reads like an internal type, not a wire response â€” rename to match the
 	// endpoint it serves, same treatment as AgentInventory above.
 	"SystemcheckReport":             "SystemRequirementsResponse",
 	"SystemcheckRequirement":        "SystemRequirement",
@@ -598,7 +612,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersComputerUseAgentToolsResponse": "ComputerUseAgentToolsResponse",
 	// service/systeminstall: Job backs both StartInstallResponse and
 	// InstallStatusResponse (they're the same Go type), so it reflects to one
-	// shared component — name it after the domain concept, not either alias.
+	// shared component â€” name it after the domain concept, not either alias.
 	"SysteminstallJob":                            "InstallJob",
 	"SysteminstallProgress":                       "InstallProgress",
 	"SysteminstallAgentPlan":                      "AgentInstallPlan",
@@ -678,7 +692,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersSessionActivityResponse":          "SessionActivityResponse",
 	"ControllersSessionStepResponse":              "SessionStepResponse",
 	"ControllersListCompactSessionUsageResponse":  "ListCompactSessionUsageResponse",
-	// httpd/controllers — standalone shell terminal wire envelopes
+	// httpd/controllers â€” standalone shell terminal wire envelopes
 	"ControllersShellTerminalHandleIDParam":            "ShellTerminalHandleIDParam",
 	"ControllersOpenShellTerminalRequest":              "OpenShellTerminalRequest",
 	"ControllersUpdateShellTerminalRequest":            "UpdateShellTerminalRequest",
@@ -691,7 +705,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersShellTerminalEnvelope":                 "ShellTerminalEnvelope",
 	"ControllersOpenCodexAccountLoginTerminalResponse": "OpenCodexAccountLoginTerminalResponse",
 	"ControllersCodexAccountLoginTerminalResponse":     "CodexAccountLoginTerminalResponse",
-	// httpd/controllers — project cue wire envelopes
+	// httpd/controllers â€” project cue wire envelopes
 	"ControllersCueIDParam":           "CueIDParam",
 	"ControllersCueProjectIDParam":    "CueProjectIDParam",
 	"ControllersCueDefinitionRequest": "CueDefinitionRequest",
@@ -700,7 +714,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersInvokeCueRequest":     "InvokeCueRequest",
 	"ControllersInvokeCueResponse":    "InvokeCueResponse",
 	"ControllersCueEnvelope":          "CueEnvelope",
-	// httpd/controllers — PR wire envelopes
+	// httpd/controllers â€” PR wire envelopes
 	"ControllersMergePRRequest":             "MergePRRequest",
 	"ControllersPRStackLayerResponse":       "PRStackLayerResponse",
 	"ControllersPRStackResponse":            "PRStackResponse",
@@ -723,7 +737,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersPostPRCommentResponse":      "PostPRCommentResponse",
 	"ControllersPRCommentAttachment":        "PRCommentAttachment",
 	"ControllersPRAttachmentAccessResponse": "PRAttachmentAccessResponse",
-	// httpd/controllers — review wire envelopes
+	// httpd/controllers â€” review wire envelopes
 	"ControllersListReviewsResponse":   "ListReviewsResponse",
 	"ControllersReviewRunResponse":     "ReviewRunResponse",
 	"ControllersTriggerReviewResponse": "TriggerReviewResponse",
@@ -921,6 +935,7 @@ func operations() []operation {
 	ops := append([]operation{}, eventOperations()...)
 	ops = append(ops, agentOperations()...)
 	ops = append(ops, projectOperations()...)
+	ops = append(ops, campaignOperations()...)
 	ops = append(ops, sessionOperations()...)
 	ops = append(ops, automationOperations()...)
 	ops = append(ops, prOperations()...)
@@ -3095,7 +3110,7 @@ func agentOperations() []operation {
 
 // mobileOperations declares the 5 /mobile control operations. These are
 // mounted on the loopback router (mountMobile in router.go), not the REST
-// /api/v1 group — only the desktop/CLI may enable, disable, or regenerate the
+// /api/v1 group â€” only the desktop/CLI may enable, disable, or regenerate the
 // phone's LAN access; the phone never toggles its own connection. Must stay
 // 1:1 with the routes mountMobile registers (enforced by the parity test).
 func mobileOperations() []operation {
@@ -3242,7 +3257,7 @@ func mobileOperations() []operation {
 }
 
 // mobileDeviceOperations declares the desktop-only mobile device roster
-// routes. These sit under /api/v1/mobile — like mobileOperations above — so
+// routes. These sit under /api/v1/mobile â€” like mobileOperations above â€” so
 // they inherit the LAN listener's transport-level block; a paired phone can
 // neither list nor manage the household's other devices. Must stay 1:1 with
 // the routes mountMobileDevices registers (enforced by the parity test).
@@ -3621,7 +3636,7 @@ func eventOperations() []operation {
 }
 
 // projectOperations declares the canonical /projects operations. The set must
-// stay 1:1 with the routes ProjectsController.Register mounts —
+// stay 1:1 with the routes ProjectsController.Register mounts â€”
 // TestRouteSpecParity fails the build otherwise.
 func projectOperations() []operation {
 	return []operation{
@@ -4772,7 +4787,7 @@ func sessionOperations() []operation {
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				// Conflict: the session is terminated, or paused on a permission
-				// decision (SESSION_AWAITING_DECISION) — the guarded send refuses
+				// decision (SESSION_AWAITING_DECISION) â€” the guarded send refuses
 				// to paste into a pending dialog.
 				{http.StatusConflict, envelope.APIError{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
@@ -5070,5 +5085,82 @@ func awakeOperations() []operation {
 		common(http.MethodPost, "/api/v1/awake/recover", "recoverAwake", nil, nil),
 		common(http.MethodDelete, "/api/v1/awake/history", "clearAwakeHistory", nil, nil),
 		common(http.MethodPost, "/api/v1/awake/downloads", "awakeDownloads", controllers.AwakeDownloadsRequest{}, nil),
+	}
+}
+
+// campaignOperations declares the campaign lifecycle control API.
+func campaignOperations() []operation {
+	path := "/api/v1/projects/{id}/campaign"
+	projectID := []any{controllers.ProjectIDParam{}}
+	emptyRequest := controllers.CampaignEmptyRequest{}
+	return []operation{
+		{method: http.MethodGet, path: path, id: "getProjectCampaign", tag: "projects", summary: "Get campaign status, steps, issues, and worker assignments", pathParams: projectID, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/extend", id: "extendProjectCampaign", tag: "projects", summary: "Add verified workers and scoped issues to a paused campaign", pathParams: projectID, reqBody: campaign.PlanExtension{}, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}}, {http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}}, {http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}}, {http.StatusServiceUnavailable, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/receipts", id: "importProjectCampaignReceipt", tag: "projects", summary: "Verify or import an independently reviewed local campaign receipt", pathParams: projectID, reqBody: controllers.CampaignReceiptRequest{}, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}}, {http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}}, {http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}}, {http.StatusServiceUnavailable, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/nudge", id: "nudgeProjectCampaignGoals", tag: "projects", summary: "Nudge assigned campaign workers to set missing native goals", pathParams: projectID, reqBody: emptyRequest, optionalReqBody: true, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/start", id: "startProjectCampaign", tag: "projects", summary: "Start a paused project campaign", pathParams: projectID, reqBody: emptyRequest, optionalReqBody: true, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/pause", id: "pauseProjectCampaign", tag: "projects", summary: "Pause a running project campaign and stop automatic dispatch", pathParams: projectID, reqBody: emptyRequest, optionalReqBody: true, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/resume", id: "resumeProjectCampaign", tag: "projects", summary: "Resume a paused project campaign", pathParams: projectID, reqBody: emptyRequest, optionalReqBody: true, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/fleet-mode", id: "setCampaignFleetMode", tag: "projects", summary: "Set delegated fleet scaling mode", pathParams: projectID, reqBody: controllers.CampaignFleetModeRequest{}, resps: []respUnit{{http.StatusOK, campaign.Status{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusForbidden, envelope.APIError{}}, {http.StatusConflict, envelope.APIError{}}}},
+		{method: http.MethodPost, path: path + "/release-workers", id: "releaseCampaignWorkers", tag: "projects", summary: "Release a project demand batch to the current orchestrator", pathParams: projectID, reqBody: emptyRequest, optionalReqBody: true, resps: []respUnit{{http.StatusOK, campaign.Status{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusForbidden, envelope.APIError{}}, {http.StatusConflict, envelope.APIError{}}}},
+		{method: http.MethodPost, path: path + "/limits", id: "setProjectCampaignLimits", tag: "projects", summary: "Explicitly change local campaign quantitative admission limits", pathParams: projectID, reqBody: controllers.CampaignLimitsRequest{}, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusForbidden, envelope.APIError{}}, {http.StatusNotFound, envelope.APIError{}}, {http.StatusConflict, envelope.APIError{}}, {http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/recover", id: "recoverProjectCampaignWorker", tag: "projects", summary: "Explicitly retry one original blocked campaign worker", pathParams: projectID, reqBody: controllers.CampaignRecoverRequest{}, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
+		{method: http.MethodPost, path: path + "/interval", id: "setProjectCampaignNudgeInterval", tag: "projects", summary: "Set the campaign goal-nudge interval", pathParams: projectID, reqBody: controllers.CampaignIntervalRequest{}, resps: []respUnit{
+			{http.StatusOK, campaign.Status{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+		}},
 	}
 }

@@ -212,6 +212,13 @@ beforeEach(() => {
 });
 
 describe("SessionsBoard", () => {
+	it("mounts campaign lookup for a nonlegacy local project", async () => {
+		workspaceQueryMock.mockReturnValue({ data: [{ id: "mjobs", name: "MJobs", path: "/tmp/mjobs", sessions: [] }], isSuccess: true });
+		getMock.mockResolvedValue({ response: { status: 404 } });
+		renderBoard("mjobs");
+		await waitFor(() => expect(getMock).toHaveBeenCalledWith("/api/v1/projects/{id}/campaign", { params: { path: { id: "mjobs" } } }));
+	});
+
 	it("leaves a Cloud standalone agent's project for Home: it has no board", async () => {
 		workspaceQueryMock.mockReturnValue({
 			data: [{ id: "agent-1", name: "Fix the flake", kind: "cloud", standaloneAgent: true, path: "", sessions: [] }],

@@ -28,6 +28,8 @@ import (
 
 // APIDeps bundles every service the API layer's controllers depend on.
 type APIDeps struct {
+	Campaign        ResolveCampaign
+	CampaignReceipt VerifyCampaignReceipt
 	// SessionForks serves the experimental fork routes. Nil refuses them.
 	SessionForks       controllers.SessionForkService
 	UsageFlush         func(context.Context)
@@ -449,6 +451,7 @@ func (a *API) Register(root chi.Router) {
 			a.codexAccounts.Register(r)
 			a.agentAccounts.Register(r)
 			a.projects.Register(r)
+			a.campaignRoutes(r)
 			a.sessions.Register(r)
 			a.sessionForks.Register(r)
 			a.automations.Register(r)

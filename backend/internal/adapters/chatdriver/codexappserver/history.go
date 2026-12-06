@@ -118,11 +118,22 @@ func (c *conversation) ReadHistory(ctx context.Context) ([]ports.ChatEvent, erro
 	c.mu.Lock()
 	c.historyParentID = deref(resp.Thread.ForkedFromID)
 	c.mu.Unlock()
-	for _, turn := range resp.Thread.Turns {
+	activeTail := ""
+	witness, qualified := ports.CampaignActiveGoalRecoveryFrom(ctx)
+	for i, turn := range resp.Thread.Turns {
 		state := turnStateFrom(string(turn.Status))
 		if state == domain.TurnStateRunning || state == domain.TurnStateQueued {
-			return nil, fmt.Errorf("%w: Codex turn %s is %s",
-				ports.ErrChatHistoryUnsettled, turn.ID, turn.Status)
+			if !qualified || witness.ThreadID != c.threadID || i != len(resp.Thread.Turns)-1 || turn.Status != codexproto.TurnStatusInProgress || turn.ID == "" || resp.Thread.Status.Type != codexproto.ThreadStatusTypeActive {
+				return nil, fmt.Errorf("%w: Codex turn %s is %s", ports.ErrChatHistoryUnsettled, turn.ID, turn.Status)
+			}
+			goal, err := c.GetNativeGoal(ctx, c.threadID)
+			if err != nil {
+				return nil, fmt.Errorf("verify campaign native active goal: %w", err)
+			}
+			if goal == nil || goal.ThreadID != witness.ThreadID || goal.Objective != witness.Objective || goal.Status != "active" {
+				return nil, fmt.Errorf("%w: campaign active goal changed during history read", ports.ErrChatHistoryUnsettled)
+			}
+			activeTail = turn.ID
 		}
 	}
 
@@ -133,6 +144,9 @@ func (c *conversation) ReadHistory(ctx context.Context) ([]ports.ChatEvent, erro
 	// Native history is a snapshot: collect references before projecting any
 	// message, regardless of where search items appear within its turns.
 	for _, turn := range resp.Thread.Turns {
+		if turn.ID == activeTail {
+			continue
+		}
 		for _, item := range turn.Items {
 			citations.observeItem(c.threadID, turn.ID, item)
 		}
@@ -146,6 +160,11 @@ func (c *conversation) ReadHistory(ctx context.Context) ([]ports.ChatEvent, erro
 			ProviderTurnID:  turn.ID,
 		})
 
+		// Live transport is attached before thread/resume. The live tail continues
+		// through that stream; never project partial items as completed.
+		if turn.ID == activeTail {
+			continue
+		}
 		for itemIndex, nativeItem := range turn.Items {
 			item := nativeItem
 			itemID := deref(item.ID)

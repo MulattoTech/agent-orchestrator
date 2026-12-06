@@ -230,6 +230,11 @@ func (s *Service) messageDelivered(ctx context.Context, id domain.SessionID, cli
 // switchProvider moves the session to request's agent and, when that changed
 // the agent, records the choice. A failed record is logged, not the switch's error.
 func (s *Service) switchProvider(ctx context.Context, id domain.SessionID, request domain.ProviderSwitchRequest, result *domain.ProviderSwitchResult) error {
+	if s.providerSwitchPolicy != nil {
+		if err := s.providerSwitchPolicy(ctx, id, request); err != nil {
+			return err
+		}
+	}
 	var before domain.AgentHarness
 	if stored, found, err := s.sessions.GetSession(ctx, id); err == nil && found {
 		before = stored.Harness

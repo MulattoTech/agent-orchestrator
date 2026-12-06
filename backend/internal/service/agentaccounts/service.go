@@ -310,6 +310,9 @@ func (s *Service) List(ctx context.Context, refresh bool) ([]AccountView, error)
 				view.OrgID, view.OrgName = r.identity.OrgID, r.identity.OrgName
 			}
 			if account.Device() {
+				if r.identityErr == "" && deviceCodexMetered(account, r.identity) {
+					view.Account.Kind = domain.AgentAccountKindMetered
+				}
 				view.Account.Email, view.Account.Plan = r.identity.Email, r.identity.Plan
 			} else if r.identity.Plan != "" {
 				view.Account.Plan = r.identity.Plan
@@ -436,7 +439,7 @@ func (s *Service) read(ctx context.Context, account domain.AgentAccount) *readin
 	}
 	// A per-token sign-in is never a subscription, so it is checked for the
 	// login and organization it was added with here, before it skips limits.
-	perToken := account.PerToken() && identity.LoggedIn
+	perToken := (account.PerToken() || deviceCodexMetered(account, identity)) && identity.LoggedIn
 	switch {
 	case err != nil:
 	case perToken && account.Email != "" && !strings.EqualFold(identity.Email, account.Email):
@@ -1413,6 +1416,9 @@ func (s *Service) SessionLimits(ctx context.Context, id domain.SessionID, harnes
 	if r.identityErr != "" {
 		return account.ID, domain.AgentAccountLimits{}, fmt.Errorf("read account identity: %s", r.identityErr)
 	}
+	if deviceCodexMetered(account, r.identity) {
+		return account.ID, domain.AgentAccountLimits{}, ports.ErrAgentAccountNoLimits
+	}
 	if !r.identity.SignedIn {
 		return account.ID, domain.AgentAccountLimits{}, ports.ErrAgentAccountSignedOut
 	}
@@ -1436,6 +1442,15 @@ func (s *Service) HandoffTarget(ctx context.Context, id domain.SessionID, harnes
 	current, err := s.boundAccount(ctx, id, p)
 	if err != nil {
 		return "", err
+	}
+	if current.Device() && current.Provider == domain.AgentAccountProviderCodex {
+		r := s.read(ctx, current)
+		if r == nil || r.identityErr != "" || !r.identity.LoggedIn {
+			return "", errors.New("device account identity unavailable; refusing automatic handoff")
+		}
+		if deviceCodexMetered(current, r.identity) {
+			return "", nil
+		}
 	}
 	if current.PerToken() {
 		s.log.Info("account handoff: session is on an API key account", "session", id)

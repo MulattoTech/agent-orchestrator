@@ -488,10 +488,11 @@ func TestReconnectFilesASurvivingChildUnderItsEarlierLaunch(t *testing.T) {
 }
 
 func reconnectedTestDriver(t *testing.T) (*Driver, *scriptedServer, ports.ChatConversation) {
+	workspace := t.TempDir()
 	t.Helper()
 	d, srv := newTestDriver(t)
 	srv.replyError("initialize", -32600, "Already initialized")
-	proc, err := d.spawn(context.Background(), "codex", "/tmp/ws", nil)
+	proc, err := d.spawn(context.Background(), "codex", workspace, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,7 +501,7 @@ func reconnectedTestDriver(t *testing.T) (*Driver, *scriptedServer, ports.ChatCo
 		return &persistenthost.Transport{Stdin: proc.stdin, Stdout: proc.stdout, Reconnected: true, NextRequestID: 41}, nil
 	}
 	conv, err := d.Reconnect(context.Background(), ports.ChatResumeConfig{
-		SessionID: "subagent-reconnect", ProviderConversationID: "thread-1", DataDir: t.TempDir(), WorkspacePath: "/tmp/ws",
+		SessionID: "subagent-reconnect", ProviderConversationID: "thread-1", DataDir: t.TempDir(), WorkspacePath: workspace,
 	})
 	if err != nil {
 		t.Fatalf("Reconnect: %v", err)

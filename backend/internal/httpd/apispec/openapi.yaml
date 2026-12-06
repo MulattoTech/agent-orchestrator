@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   description: Loopback-only HTTP surface served by the Go daemon. Generated from
-    Go (code-first) — do not edit by hand; run `go generate ./...`.
+    Go (code-first) â€” do not edit by hand; run `go generate ./...`.
   title: Agent Orchestrator HTTP daemon
   version: 0.1.0-route-shell
 servers:
@@ -6104,6 +6104,612 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
       summary: Atomically replace a project's display name and config
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign:
+    get:
+      operationId: getProjectCampaign
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Get campaign status, steps, issues, and worker assignments
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/extend:
+    post:
+      operationId: extendProjectCampaign
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignPlanExtension'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Add verified workers and scoped issues to a paused campaign
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/fleet-mode:
+    post:
+      operationId: setCampaignFleetMode
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCampaignFleetModeRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+      summary: Set delegated fleet scaling mode
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/interval:
+    post:
+      operationId: setProjectCampaignNudgeInterval
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignIntervalRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Set the campaign goal-nudge interval
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/limits:
+    post:
+      operationId: setProjectCampaignLimits
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCampaignLimitsRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Explicitly change local campaign quantitative admission limits
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/nudge:
+    post:
+      operationId: nudgeProjectCampaignGoals
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Nudge assigned campaign workers to set missing native goals
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/pause:
+    post:
+      operationId: pauseProjectCampaign
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Pause a running project campaign and stop automatic dispatch
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/receipts:
+    post:
+      operationId: importProjectCampaignReceipt
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCampaignReceiptRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Verify or import an independently reviewed local campaign receipt
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/recover:
+    post:
+      operationId: recoverProjectCampaignWorker
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCampaignRecoverRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Explicitly retry one original blocked campaign worker
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/release-workers:
+    post:
+      operationId: releaseCampaignWorkers
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+      summary: Release a project demand batch to the current orchestrator
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/resume:
+    post:
+      operationId: resumeProjectCampaign
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Resume a paused project campaign
+      tags:
+      - projects
+  /api/v1/projects/{id}/campaign/start:
+    post:
+      operationId: startProjectCampaign
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+      summary: Start a paused project campaign
       tags:
       - projects
   /api/v1/projects/{id}/config:
@@ -19916,6 +20522,488 @@ components:
       - transport
       - target
       type: object
+    CampaignBinding:
+      properties:
+        adoption_goal_id:
+          type: string
+        adoption_objective:
+          type: string
+        allow_missing_goal:
+          type: boolean
+        campaign_id:
+          type: string
+        dispatch_confirmed:
+          type: boolean
+        dispatch_token:
+          type: string
+        id:
+          type: string
+        issue_id:
+          type: string
+        project_id:
+          type: string
+        role:
+          type: string
+        session_id:
+          type: string
+        thread_id:
+          type: string
+      required:
+      - id
+      - role
+      - session_id
+      - thread_id
+      type: object
+    CampaignEvidence:
+      properties:
+        campaign_id:
+          type: string
+        connected_run_id:
+          type: string
+        issue_run_token:
+          type: string
+        kind:
+          type: string
+        reviewer_worker_id:
+          type: string
+        source:
+          type: string
+        source_revision:
+          type: string
+        step_number:
+          type: integer
+        summary:
+          type: string
+        uri:
+          type: string
+      required:
+      - step_number
+      - source
+      - summary
+      type: object
+    CampaignFleetScaling:
+      properties:
+        approved_key:
+          type: string
+        awaiting_review:
+          type: integer
+        blocked:
+          type: integer
+        demand_key:
+          type: string
+        error:
+          type: string
+        exited:
+          type: integer
+        failed_ci:
+          type: integer
+        gap:
+          type: integer
+        idle:
+          type: integer
+        last_release:
+          type: string
+        last_release_at:
+          format: date-time
+          type: string
+        last_release_key:
+          type: string
+        leader:
+          type: string
+        mode:
+          type: string
+        model_violations:
+          type: integer
+        native_active:
+          type: integer
+        native_blocked:
+          type: integer
+        native_goals:
+          type: integer
+        native_missing:
+          type: integer
+        observed_at:
+          format: date-time
+          type: string
+        open_issues:
+          type: integer
+        open_prs:
+          type: integer
+        recovery_candidates:
+          type: integer
+        registered:
+          type: integer
+        released_keys:
+          items:
+            type: string
+          type: array
+        target:
+          type: integer
+        uncovered:
+          type: integer
+        working:
+          type: integer
+      required:
+      - mode
+      - observed_at
+      - leader
+      - registered
+      - working
+      - idle
+      - blocked
+      - exited
+      - open_issues
+      - open_prs
+      - uncovered
+      - failed_ci
+      - awaiting_review
+      - model_violations
+      - native_goals
+      - native_active
+      - native_blocked
+      - native_missing
+      - recovery_candidates
+      - target
+      - gap
+      - demand_key
+      - last_release_key
+      - last_release_at
+      - last_release
+      - error
+      type: object
+    CampaignIntervalRequest:
+      properties:
+        minutes:
+          description: Goal nudge interval in minutes; zero disables the timer.
+          type: integer
+      required:
+      - minutes
+      type: object
+    CampaignIssue:
+      properties:
+        acceptance_criteria:
+          items:
+            type: string
+          type: array
+        acceptance_scope:
+          type: string
+        baseline_status:
+          type: string
+        block_reason:
+          type: string
+        connected_accepted:
+          type: boolean
+        connected_run_id:
+          type: string
+        constraints:
+          items:
+            type: string
+          type: array
+        depends_on:
+          items:
+            type: string
+          type: array
+        evidence:
+          items:
+            $ref: '#/components/schemas/CampaignEvidence'
+          type: array
+        id:
+          type: string
+        independent_artifacts:
+          items:
+            type: string
+          type: array
+        issue_run_token:
+          type: string
+        journey_acceptance_issue:
+          type: boolean
+        objective:
+          type: string
+        owned_paths:
+          items:
+            type: string
+          type: array
+        prs:
+          items:
+            type: integer
+          type: array
+        reviewer_worker_id:
+          type: string
+        role_objectives:
+          additionalProperties:
+            type: string
+          type: object
+        run_bindings:
+          items:
+            $ref: '#/components/schemas/CampaignBinding'
+          type: array
+        source_revision:
+          type: string
+        state:
+          type: string
+        steps:
+          items:
+            type: integer
+          type: array
+        title:
+          type: string
+        worker_ids:
+          items:
+            type: string
+          type: array
+      required:
+      - id
+      - title
+      - objective
+      type: object
+    CampaignNudgeOutcome:
+      properties:
+        changed:
+          type: boolean
+        detail:
+          type: string
+        goal:
+          type: string
+        goal_id:
+          type: string
+        issue_id:
+          type: string
+        preserved:
+          type: boolean
+        role:
+          type: string
+        session_id:
+          type: string
+        state:
+          type: string
+        thread_id:
+          type: string
+        unavailable:
+          type: boolean
+        worker_id:
+          type: string
+      required:
+      - worker_id
+      - issue_id
+      - role
+      - session_id
+      - thread_id
+      - changed
+      - preserved
+      - unavailable
+      type: object
+    CampaignNudgeReport:
+      properties:
+        at:
+          format: date-time
+          type: string
+        changed:
+          type: integer
+        preserved:
+          type: integer
+        results:
+          items:
+            $ref: '#/components/schemas/CampaignNudgeOutcome'
+          type: array
+        unavailable:
+          type: integer
+      required:
+      - at
+      - changed
+      - preserved
+      - unavailable
+      - results
+      type: object
+    CampaignPlanExtension:
+      properties:
+        base_plan_sha256:
+          type: string
+        digest:
+          type: string
+        id:
+          type: string
+        issues:
+          items:
+            $ref: '#/components/schemas/CampaignIssue'
+          type: array
+        readiness_alternatives:
+          items:
+            $ref: '#/components/schemas/CampaignReadinessAlternative'
+          type: array
+        workers:
+          items:
+            $ref: '#/components/schemas/CampaignBinding'
+          type: array
+      required:
+      - id
+      - base_plan_sha256
+      - digest
+      type: object
+    CampaignReadinessAlternative:
+      properties:
+        evidence_issue_id:
+          type: string
+        prerequisite_issue_id:
+          type: string
+      required:
+      - prerequisite_issue_id
+      - evidence_issue_id
+      type: object
+    CampaignShortfall:
+      properties:
+        active_target:
+          type: integer
+        blocked:
+          type: integer
+        reason:
+          type: string
+        standby:
+          type: integer
+        unfilled:
+          type: integer
+        working:
+          type: integer
+      required:
+      - active_target
+      - working
+      - blocked
+      - standby
+      - unfilled
+      type: object
+    CampaignStatus:
+      properties:
+        adopt_existing:
+          type: boolean
+        campaign_id:
+          type: string
+        ever_started:
+          type: boolean
+        fleet:
+          $ref: '#/components/schemas/CampaignFleetScaling'
+        issues:
+          items:
+            $ref: '#/components/schemas/CampaignIssue'
+          type: array
+        last_nudge_at:
+          format: date-time
+          type: string
+        last_nudge_report:
+          $ref: '#/components/schemas/CampaignNudgeReport'
+        limits_unrestricted:
+          type: boolean
+        max_concurrent_workers:
+          type: integer
+        mode:
+          type: string
+        nudge_interval_minutes:
+          type: integer
+        plan_extensions:
+          items:
+            $ref: '#/components/schemas/CampaignPlanExtension'
+          type: array
+        plan_sha256:
+          type: string
+        project_id:
+          type: string
+        revision:
+          minimum: 0
+          type: integer
+        shortfall:
+          $ref: '#/components/schemas/CampaignShortfall'
+        steps:
+          items:
+            $ref: '#/components/schemas/CampaignStep'
+          type: array
+        updated_at:
+          format: date-time
+          type: string
+        workers:
+          items:
+            $ref: '#/components/schemas/CampaignWorker'
+          type: array
+      required:
+      - limits_unrestricted
+      - project_id
+      - campaign_id
+      - plan_sha256
+      - mode
+      - ever_started
+      - revision
+      - nudge_interval_minutes
+      - last_nudge_report
+      - steps
+      - issues
+      - workers
+      - shortfall
+      - updated_at
+      type: object
+    CampaignStep:
+      properties:
+        baseline_status:
+          type: string
+        evidence:
+          items:
+            $ref: '#/components/schemas/CampaignEvidence'
+          type: array
+        number:
+          type: integer
+        objective:
+          type: string
+        observable:
+          type: string
+        prs:
+          items:
+            type: integer
+          type: array
+        status:
+          type: string
+      required:
+      - number
+      - objective
+      - observable
+      - status
+      type: object
+    CampaignWorker:
+      properties:
+        adoption_goal_id:
+          type: string
+        adoption_objective:
+          type: string
+        allow_missing_goal:
+          type: boolean
+        campaign_id:
+          type: string
+        detail:
+          type: string
+        dispatch_confirmed:
+          type: boolean
+        dispatch_token:
+          type: string
+        id:
+          type: string
+        issue_id:
+          type: string
+        last_error:
+          type: string
+        last_recovery:
+          type: string
+        project_id:
+          type: string
+        role:
+          type: string
+        session_id:
+          type: string
+        state:
+          type: string
+        thread_id:
+          type: string
+      required:
+      - id
+      - role
+      - session_id
+      - thread_id
+      - state
+      type: object
     CancelReviewResponse:
       properties:
         reviewerHandleId:
@@ -21159,6 +22247,44 @@ components:
       - extensionBundled
       - hostPath
       - channels
+      type: object
+    ControllersCampaignFleetModeRequest:
+      properties:
+        mode:
+          type: string
+      required:
+      - mode
+      type: object
+    ControllersCampaignLimitsRequest:
+      properties:
+        unrestricted:
+          type:
+          - "null"
+          - boolean
+      required:
+      - unrestricted
+      type: object
+    ControllersCampaignReceiptRequest:
+      properties:
+        bundle:
+          type: string
+        issue_id:
+          type: string
+        preview:
+          type: boolean
+        reviewed:
+          type: boolean
+      required:
+      - issue_id
+      - bundle
+      - reviewed
+      type: object
+    ControllersCampaignRecoverRequest:
+      properties:
+        worker_id:
+          type: string
+      required:
+      - worker_id
       type: object
     ControllersConversationTurnArtifactResponse:
       properties:

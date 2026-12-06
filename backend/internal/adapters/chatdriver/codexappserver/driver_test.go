@@ -287,10 +287,11 @@ func TestStartCompletesHandshakeAndOpensThread(t *testing.T) {
 }
 
 func TestReconnectAdoptsInitializedHostWithoutNativeResume(t *testing.T) {
+	workspace := t.TempDir()
 	d, srv := newTestDriver(t)
 	srv.replyError("initialize", -32600, "Already initialized")
 	prepareCalls := 0
-	proc, err := d.spawn(context.Background(), "codex", "/tmp/ws", nil)
+	proc, err := d.spawn(context.Background(), "codex", workspace, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +307,7 @@ func TestReconnectAdoptsInitializedHostWithoutNativeResume(t *testing.T) {
 
 	conv, err := d.Reconnect(context.Background(), ports.ChatResumeConfig{
 		SessionID: "ao-reconnect", ProviderConversationID: "thread-survived",
-		DataDir: t.TempDir(), WorkspacePath: "/tmp/ws",
+		DataDir: t.TempDir(), WorkspacePath: workspace,
 		PrepareEnv: func(context.Context) (map[string]string, error) {
 			prepareCalls++
 			return map[string]string{"AO_BROWSER_CAPABILITY": "rotated"}, nil
@@ -435,6 +436,7 @@ func TestCodexHibernateStopsAppServerAndNativeResumesThread(t *testing.T) {
 }
 
 func TestResumeDoesNotCompeteWithAttachedHostDuringDaemonOverlap(t *testing.T) {
+	workspace := t.TempDir()
 	d, srv := newTestDriver(t)
 	d.persistent = true
 	d.connectHost = func(context.Context, persistenthost.Config) (*persistenthost.Transport, error) {
@@ -442,7 +444,7 @@ func TestResumeDoesNotCompeteWithAttachedHostDuringDaemonOverlap(t *testing.T) {
 	}
 	_, err := d.Resume(context.Background(), ports.ChatResumeConfig{
 		SessionID: "ao-overlap", ProviderConversationID: "thread-live",
-		DataDir: t.TempDir(), WorkspacePath: "/tmp/ws",
+		DataDir: t.TempDir(), WorkspacePath: workspace,
 	})
 	if err == nil || !errors.Is(err, persistenthost.ErrAttached) {
 		t.Fatalf("Resume error = %v, want attached-host refusal", err)
@@ -841,6 +843,7 @@ func TestNestedThreadDoesNotReplaceRootActiveTurn(t *testing.T) {
 // Resume must not quietly become a fresh thread: that would present unrelated
 // history as continuous.
 func TestResumeFailureDoesNotFallBackToStart(t *testing.T) {
+	workspace := t.TempDir()
 	d, srv := newTestDriver(t)
 	srv.mu.Lock()
 	delete(srv.responses, "thread/resume")
@@ -855,7 +858,7 @@ func TestResumeFailureDoesNotFallBackToStart(t *testing.T) {
 	_, err := d.Resume(context.Background(), ports.ChatResumeConfig{
 		SessionID:              "ao-1",
 		ProviderConversationID: "thread-gone",
-		WorkspacePath:          "/tmp/ws",
+		WorkspacePath:          workspace,
 	})
 	if !errors.Is(err, ports.ErrChatResumeFailed) {
 		t.Fatalf("err = %v, want ErrChatResumeFailed", err)
