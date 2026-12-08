@@ -47,7 +47,8 @@ var ErrUnsupported = errors.New("file locks are not supported on this filesystem
 
 // Lock is a held data-directory lock. Release (or the process exiting) frees it.
 type Lock struct {
-	file *os.File
+	file          *os.File
+	directoryInfo os.FileInfo
 }
 
 // Acquire takes the exclusive lock for dataDir, creating the directory if
@@ -67,6 +68,10 @@ func AcquireNamed(ctx context.Context, dataDir, name string, wait time.Duration)
 	}
 	if err := os.MkdirAll(dataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("data dir lock: create %s: %w", dataDir, err)
+	}
+	directoryInfo, err := os.Stat(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("data dir lock: stat directory: %w", err)
 	}
 	path := filepath.Join(dataDir, name)
 	// O_RDWR (not O_TRUNC): the PID line is rewritten only after the lock is
@@ -103,7 +108,7 @@ func AcquireNamed(ctx context.Context, dataDir, name string, wait time.Duration)
 		_ = file.Close()
 		return nil, fmt.Errorf("data dir lock: record owner: %w", err)
 	}
-	return &Lock{file: file}, nil
+	return &Lock{file: file, directoryInfo: directoryInfo}, nil
 }
 
 // Release frees the lock. It is safe to call once; a nil or already-released

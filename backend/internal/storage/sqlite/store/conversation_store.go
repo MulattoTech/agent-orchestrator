@@ -3281,7 +3281,14 @@ func (s *Store) CancelQueuedTurnByID(
 ) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	rows, err := s.qw.CancelQueuedConversationTurnByID(ctx,
+	return cancelQueuedTurnByID(ctx, s.qw, conversationID, turnID, now)
+}
+
+// cancelQueuedTurnByID is the shared cancellation primitive. Maintenance uses
+// it inside its own reviewed-request transaction; ordinary callers retain the
+// existing single-writer lock and API behavior.
+func cancelQueuedTurnByID(ctx context.Context, q *gen.Queries, conversationID, turnID string, now time.Time) error {
+	rows, err := q.CancelQueuedConversationTurnByID(ctx,
 		gen.CancelQueuedConversationTurnByIDParams{
 			CompletedAt:    sql.NullTime{Time: now, Valid: true},
 			ID:             turnID,
