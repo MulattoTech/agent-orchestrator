@@ -92,6 +92,9 @@ func decodeFile(path string, out any) error {
 }
 
 func (g *Guard) validateDuplicateProof(ctx context.Context, ref EvidenceFile) error {
+	if len(g.request.ExcludedSessions) != 0 {
+		return fmt.Errorf("primary-only duplicate cancellation is not available for mixed-project archives")
+	}
 	if err := verifyEvidence(ctx, ref, "external-review-duplicate"); err != nil {
 		return err
 	}

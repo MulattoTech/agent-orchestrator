@@ -246,10 +246,37 @@ func (s *Store) MaintenanceSessionIDs(ctx context.Context) ([]domain.SessionID, 
 	return s.qr.ListMaintenanceSessionIDs(ctx)
 }
 
+// MaintenanceForeignSession is a reviewed foreign-session identity and digest.
+// It is never eligible for a write through the target project's transaction.
+type MaintenanceForeignSession struct {
+	ID             domain.SessionID `json:"id"`
+	ProjectID      domain.ProjectID `json:"projectId"`
+	SnapshotSHA256 string           `json:"snapshotSha256"`
+}
+
+func verifyMaintenanceForeignSessions(ctx context.Context, q *gen.Queries, target MaintenanceSnapshot, foreign []MaintenanceForeignSession) error {
+	seen := map[domain.SessionID]bool{}
+	for _, excluded := range foreign {
+		if excluded.ID == "" || excluded.ID == target.ID || excluded.ProjectID == "" || excluded.ProjectID == target.ProjectID || seen[excluded.ID] {
+			return ErrMaintenanceConflict
+		}
+		seen[excluded.ID] = true
+		snapshot, err := maintenanceSnapshot(ctx, q, excluded.ID)
+		if err != nil {
+			return err
+		}
+		digest, err := MaintenanceDigest(snapshot)
+		if err != nil || snapshot.State.Terminated || snapshot.ProjectID != excluded.ProjectID || digest != excluded.SnapshotSHA256 {
+			return ErrMaintenanceConflict
+		}
+	}
+	return nil
+}
+
 // CompareAndSwapMaintenanceArchive verifies both the reviewed raw row and
 // eligibility inside the write transaction. It never retries against a newer
 // revision and never rewrites unrelated columns through UpdateSession.
-func (s *Store) CompareAndSwapMaintenanceArchive(ctx context.Context, expected MaintenanceSnapshot, target MaintenanceState) (MaintenanceSnapshot, error) {
+func (s *Store) CompareAndSwapMaintenanceArchive(ctx context.Context, expected MaintenanceSnapshot, target MaintenanceState, foreign ...MaintenanceForeignSession) (MaintenanceSnapshot, error) {
 	if target.Terminated == expected.State.Terminated || target.ActivityAt.IsZero() || target.UpdatedAt.IsZero() {
 		return MaintenanceSnapshot{}, fmt.Errorf("invalid maintenance terminal transition")
 	}
@@ -260,6 +287,9 @@ func (s *Store) CompareAndSwapMaintenanceArchive(ctx context.Context, expected M
 	defer s.writeMu.Unlock()
 	var out MaintenanceSnapshot
 	err := s.inTx(ctx, "maintenance archive CAS", func(q *gen.Queries) error {
+		if err := verifyMaintenanceForeignSessions(ctx, q, expected, foreign); err != nil {
+			return err
+		}
 		current, err := maintenanceSnapshot(ctx, q, expected.ID)
 		if err != nil {
 			return err
@@ -319,7 +349,7 @@ func (s *Store) CompareAndSwapMaintenanceArchive(ctx context.Context, expected M
 			!out.State.UpdatedAt.Equal(target.UpdatedAt) || !sameMaintenanceTime(out.State.TerminatedAt, target.TerminatedAt) || out.Revision != expected.Revision+MaintenanceRevisionDelta {
 			return fmt.Errorf("maintenance preservation check failed; transaction rolled back (preserved=%t, terminatedAt=%t, revisionDelta=%d)", out.PreservedHash == expected.PreservedHash, sameMaintenanceTime(out.State.TerminatedAt, target.TerminatedAt), out.Revision-expected.Revision)
 		}
-		return nil
+		return verifyMaintenanceForeignSessions(ctx, q, expected, foreign)
 	})
 	return out, err
 }

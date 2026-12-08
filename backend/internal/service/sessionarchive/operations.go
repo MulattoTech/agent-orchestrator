@@ -159,7 +159,7 @@ func (g *Guard) Apply(ctx context.Context, planID string, sessionID domain.Sessi
 	if err := g.checkIdentity(ctx); err != nil {
 		return Result{}, err
 	}
-	after, err := g.db.CompareAndSwapMaintenanceArchive(ctx, *before, *in.Target)
+	after, err := g.db.CompareAndSwapMaintenanceArchive(ctx, *before, *in.Target, g.request.ExcludedSessions...)
 	if err != nil {
 		return Result{}, err
 	}
@@ -300,7 +300,7 @@ func (g *Guard) Rollback(ctx context.Context, operationID string) (Result, error
 	if !sameSnapshot(current, *reversal.Before) {
 		return Result{}, sqlitestore.ErrMaintenanceConflict
 	}
-	after, err := g.db.CompareAndSwapMaintenanceArchive(ctx, current, *reversal.Target)
+	after, err := g.db.CompareAndSwapMaintenanceArchive(ctx, current, *reversal.Target, g.request.ExcludedSessions...)
 	if err != nil {
 		return Result{}, err
 	}

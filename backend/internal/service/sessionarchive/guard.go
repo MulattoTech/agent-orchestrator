@@ -27,6 +27,7 @@ type Guard struct {
 	dbIdentity  os.FileInfo
 	journal     *journal
 	scope       map[domain.SessionID]SessionScope
+	excluded    map[domain.SessionID]ExcludedSession
 	processes   func(context.Context, Quiescence) ([]ProcessIdentity, error)
 	now         func() time.Time
 	closed      bool
@@ -80,12 +81,19 @@ func open(ctx context.Context, request Request, journalDir, qualifiedSchema stri
 	if err != nil {
 		return nil, err
 	}
-	g := &Guard{request: request, requestHash: digest, id: hex.EncodeToString(idBytes), dbIdentity: identity, journal: j, scope: map[domain.SessionID]SessionScope{}, processes: processes, now: now}
+	g := &Guard{request: request, requestHash: digest, id: hex.EncodeToString(idBytes), dbIdentity: identity, journal: j, scope: map[domain.SessionID]SessionScope{}, excluded: map[domain.SessionID]ExcludedSession{}, processes: processes, now: now}
 	for _, s := range request.Scope {
 		if s.ID == "" || (s.NativeID == "") != s.NativeIdentityAbsent || g.scope[s.ID].ID != "" {
 			return nil, fmt.Errorf("session scope has missing identity or duplicates")
 		}
 		g.scope[s.ID] = s
+	}
+	for _, s := range request.ExcludedSessions {
+		if s.ID == "" || s.ProjectID == "" || s.ProjectID == request.ProjectID ||
+			!sha256Pattern.MatchString(s.SnapshotSHA256) || g.scope[s.ID].ID != "" || g.excluded[s.ID].ID != "" {
+			return nil, fmt.Errorf("foreign session exclusion is incomplete, overlapping, or belongs to target project")
+		}
+		g.excluded[s.ID] = s
 	}
 	if err := g.checkProcesses(ctx); err != nil {
 		return nil, err
@@ -219,18 +227,31 @@ func (g *Guard) checkScope(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	seenForeign := map[domain.SessionID]bool{}
 	for _, id := range ids {
-		scope, exists := g.scope[id]
-		if !exists {
-			return fmt.Errorf("unarchived session %s is outside the reviewed native-owner inventory", id)
-		}
 		snapshot, err := g.db.MaintenanceSnapshot(ctx, id)
 		if err != nil {
 			return err
 		}
+		if excluded, ok := g.excluded[id]; ok {
+			digest, err := sqlitestore.MaintenanceDigest(snapshot)
+			if err != nil || snapshot.ProjectID != excluded.ProjectID || snapshot.ProjectID == g.request.ProjectID ||
+				snapshot.State.Terminated || digest != excluded.SnapshotSHA256 {
+				return fmt.Errorf("foreign session %s differs from its reviewed read-only snapshot", id)
+			}
+			seenForeign[id] = true
+			continue
+		}
+		scope, exists := g.scope[id]
+		if !exists {
+			return fmt.Errorf("unarchived session %s is outside the reviewed native-owner inventory", id)
+		}
 		if snapshot.ProjectID != g.request.ProjectID || snapshot.NativeID != scope.NativeID || snapshot.RuntimeLaunchID != scope.RuntimeLaunchID || snapshot.WorkspacePath != scope.WorkspacePath {
 			return fmt.Errorf("session %s identity changed or belongs to another project", id)
 		}
+	}
+	if len(seenForeign) != len(g.excluded) {
+		return fmt.Errorf("a reviewed foreign session disappeared or was terminated")
 	}
 	return nil
 }
@@ -287,6 +308,10 @@ func (g *Guard) Plan(ctx context.Context, ids []domain.SessionID) (Plan, error) 
 		snapshot, err := g.db.MaintenanceSnapshot(ctx, id)
 		if err != nil {
 			return Plan{}, err
+		}
+		if snapshot.ProjectID != g.request.ProjectID || snapshot.NativeID != scope.NativeID ||
+			snapshot.RuntimeLaunchID != scope.RuntimeLaunchID || snapshot.WorkspacePath != scope.WorkspacePath {
+			return Plan{}, fmt.Errorf("selected session identity or project changed")
 		}
 		if snapshot.State.Terminated || len(snapshot.Holds) > 0 || len(snapshot.PendingTurns) > 0 {
 			return Plan{}, fmt.Errorf("session %s is not eligible: terminated=%t holds=%v pendingTurns=%d", id, snapshot.State.Terminated, snapshot.Holds, len(snapshot.PendingTurns))

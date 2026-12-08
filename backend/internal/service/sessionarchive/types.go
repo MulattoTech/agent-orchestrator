@@ -73,16 +73,21 @@ type SessionScope struct {
 	Representation       EvidenceFile     `json:"representation"`
 }
 
+// ExcludedSession is an explicitly reviewed, read-only foreign-session
+// identity. SnapshotSHA256 binds the complete MaintenanceSnapshot, not just ID.
+type ExcludedSession = sqlitestore.MaintenanceForeignSession
+
 type Request struct {
-	Format           string           `json:"format"`
-	SourceCommit     string           `json:"sourceCommit"`
-	SchemaSHA256     string           `json:"schemaSha256"`
-	DataDir          string           `json:"dataDir"`
-	DatabaseIdentity string           `json:"databaseIdentity"`
-	ProjectID        domain.ProjectID `json:"projectId"`
-	Preservation     []EvidenceFile   `json:"preservation"`
-	Scope            []SessionScope   `json:"scope"`
-	Quiescence       Quiescence       `json:"quiescence"`
+	Format           string            `json:"format"`
+	SourceCommit     string            `json:"sourceCommit"`
+	SchemaSHA256     string            `json:"schemaSha256"`
+	DataDir          string            `json:"dataDir"`
+	DatabaseIdentity string            `json:"databaseIdentity"`
+	ProjectID        domain.ProjectID  `json:"projectId"`
+	Preservation     []EvidenceFile    `json:"preservation"`
+	Scope            []SessionScope    `json:"scope"`
+	ExcludedSessions []ExcludedSession `json:"excludedSessions,omitempty"`
+	Quiescence       Quiescence        `json:"quiescence"`
 }
 
 type Plan struct {
